@@ -18,8 +18,6 @@ jobs:
 
       - name: Compilar serde_hkx_ffi.lib (no viene en el repo)
         shell: bash
-        env:
-          RUSTFLAGS: -C target-feature=+crt-static
         run: |
           git clone --branch 2.0.0 --depth 1 https://github.com/SARDONYX-sard/serde-hkx ../serde-hkx
           cd ../serde-hkx
@@ -33,10 +31,9 @@ jobs:
       - name: Compilar el plugin
         shell: pwsh
         run: |
-          # El lock antiguo fija versiones que ya no calzan con la libreria nueva
           Remove-Item xmake-requires.lock -ErrorAction SilentlyContinue
-          (Get-Content xmake.lua) -replace 'set_policy\("package.requires_lock", true\)', 'set_policy("package.requires_lock", false)' | Set-Content xmake.lua
-          xmake f -y -p windows -a x64 -m releasedbg --runtimes=MT
+          (Get-Content xmake.lua) -replace 'set_policy\("package.requires_lock", true\)', 'set_policy("package.requires_lock", false)' -replace '"ntdll",', '"synchronization", "ntdll",' | Set-Content xmake.lua
+          xmake f -y -p windows -a x64 -m releasedbg --runtimes=MD
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           xmake build -y APoseFix
 
