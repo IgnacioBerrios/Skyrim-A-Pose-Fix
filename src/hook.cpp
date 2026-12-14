@@ -108,7 +108,13 @@ namespace APoseFix
         {
             return result;
         }
-        auto *animationFilename = animationBundleNames[animationBindingIndex].data();
+        // Leer el puntero completo: hkStringPtr::data() lo recorta a 32 bits con MSVC
+        const auto rawName = *reinterpret_cast<const std::uintptr_t*>(&animationBundleNames[animationBindingIndex]);
+        const auto *animationFilename = reinterpret_cast<const char*>(rawName & ~std::uintptr_t{1});
+        if (!animationFilename)
+        {
+            return result;
+        }
         std::filesystem::path animationPath;
         if (!PathResolver::GetAbsoluteFolderPath(graph->projectName.c_str(), animationFilename, animationPath))
         {
