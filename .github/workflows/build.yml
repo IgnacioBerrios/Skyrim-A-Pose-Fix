@@ -1,0 +1,47 @@
+name: Compilar APoseFix
+
+on:
+  workflow_dispatch:
+  push:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: CommonLibSSE-NG v16.7.0 (lee Address Library formato 5)
+        shell: bash
+        run: |
+          rm -rf lib/commonlibsse-ng
+          git clone --branch v16.7.0 --recurse-submodules https://github.com/alandtse/CommonLibVR lib/commonlibsse-ng
+
+      - name: Compilar serde_hkx_ffi.lib (no viene en el repo)
+        shell: bash
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: |
+          git clone --branch 2.0.0 --depth 1 https://github.com/SARDONYX-sard/serde-hkx ../serde-hkx
+          cd ../serde-hkx
+          cargo build --release -p serde_hkx_ffi
+          cp target/release/serde_hkx_ffi.lib "$GITHUB_WORKSPACE/lib/serdehkx/"
+
+      - uses: xmake-io/github-action-setup-xmake@v1
+        with:
+          xmake-version: latest
+
+      - name: Compilar el plugin
+        shell: pwsh
+        run: |
+          # El lock antiguo fija versiones que ya no calzan con la libreria nueva
+          Remove-Item xmake-requires.lock -ErrorAction SilentlyContinue
+          (Get-Content xmake.lua) -replace 'set_policy\("package.requires_lock", true\)', 'set_policy("package.requires_lock", false)' | Set-Content xmake.lua
+          xmake f -y -p windows -a x64 -m releasedbg --runtimes=MT
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          xmake build -y APoseFix
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: APoseFix-1.7.104
+          path: build/**/APoseFix.dll
+          if-no-files-found: error
